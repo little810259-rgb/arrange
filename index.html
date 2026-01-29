@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>寒假值日行事曆</title>
+  <style>
+    body {
+      font-family: "Noto Sans TC", sans-serif;
+      background-color: #f8f9fa;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 {
+      text-align: center;
+      color: #2c3e50;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+    }
+    th, td {
+      border: 1px solid #ccc;
+      padding: 10px;
+      text-align: center;
+    }
+    th {
+      background-color: #e9ecef;
+    }
+    .weekend {
+      background-color: #ffe5e5;
+    }
+    .edit-icon {
+      cursor: pointer;
+      color: #007bff;
+    }
+    .save-btn {
+      background-color: #28a745;
+      color: white;
+      border: none;
+      padding: 5px 10px;
+      cursor: pointer;
+      border-radius: 4px;
+    }
+    .notification {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background-color: #007bff;
+      color: white;
+      padding: 10px 20px;
+      border-radius: 5px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <h1>寒假值日行事曆</h1>
+  <table id="calendar">
+    <thead>
+      <tr>
+        <th>日期</th>
+        <th>星期</th>
+        <th>工作項目</th>
+        <th>值日人員</th>
+      </tr>
+    </thead>
+    <tbody id="calendar-body"></tbody>
+  </table>
+
+  <div class="notification" id="notification">內容已更新！</div>
+
+  <script type="module">
+    // Firebase 初始化
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, collection, onSnapshot, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const calendarRef = collection(db, "calendar");
+
+    const calendarBody = document.getElementById("calendar-body");
+    const notification = document.getElementById("notification");
+
+    // 顯示通知
+    function showNotification() {
+      notification.style.display = "block";
+      setTimeout(() => (notification.style.display = "none"), 2000);
+    }
+
+    // 建立行事曆表格
+    function renderCalendar(data) {
+      calendarBody.innerHTML = "";
+      data.forEach((item) => {
+        const tr = document.createElement("tr");
+        if (item.week === "六" || item.week === "日") tr.classList.add("weekend");
+
+        tr.innerHTML = `
+          <td>${item.date}</td>
+          <td>${item.week}</td>
+          <td contenteditable="true" data-id="${item.id}" data-field="task">${item.task}</td>
+          <td contenteditable="true" data-id="${item.id}" data-field="person">${item.person}</td>
+        `;
+        calendarBody.appendChild(tr);
+      });
+    }
+
+    // 即時監聽 Firestore
+    onSnapshot(calendarRef, (snapshot) => {
+      const data = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+      renderCalendar(data);
+      showNotification();
+    });
+
+    // 編輯即時更新
+    calendarBody.addEventListener("blur", async (e) => {
+      if (e.target.matches("[contenteditable]")) {
+        const id = e.target.dataset.id;
+        const field = e.target.dataset.field;
+        const value = e.target.textContent.trim();
+        const docRef = doc(db, "calendar", id);
+        await updateDoc(docRef, { [field]: value });
+      }
+    }, true);
+  </script>
+</body>
+</html>
